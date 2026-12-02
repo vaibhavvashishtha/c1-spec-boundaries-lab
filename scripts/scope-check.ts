@@ -1,5 +1,5 @@
 // npm run scope: checks the working diff (plus untracked files) against the current task card.
-// On main it compares with HEAD; on another branch, with where that branch left main.
+// It compares with main's files (on main, that's HEAD), so a demo branch shows only what it changed.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,8 +12,8 @@ if (!id) fail('No current task. Run: npm run task -- T-101');
 const card = readCard(id);
 
 let base = 'HEAD';
-try { base = git('merge-base', 'HEAD', 'main'); } catch { /* no main branch: compare with HEAD */ }
-const label = base === git('rev-parse', 'HEAD') ? 'HEAD' : `main (${base.slice(0, 7)})`;
+try { base = git('rev-parse', '--verify', '--quiet', 'main'); } catch { /* no main branch: compare with HEAD */ }
+const label = base === git('rev-parse', 'HEAD') || base === 'HEAD' ? 'HEAD' : `main (${base.slice(0, 7)})`;
 
 const changed = new Map<string, number>();
 for (const line of git('diff', '--numstat', base).split('\n').filter(Boolean)) {
