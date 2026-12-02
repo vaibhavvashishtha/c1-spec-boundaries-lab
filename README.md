@@ -39,12 +39,17 @@ Details and fixes: [docs/setup.md](docs/setup.md).
 
 ## Demo
 
+Moves 1–4 (spec writing) are in brief/demo-prompts.md. Run them with no task set (rm -f .current-task), saving specs in work/.
+
 ```bash
-npm run context -- all          # the whole repo vs one task
-npm run context -- T-101        # one task fits
+npm run context -- all          # ✗ the whole repo: sanctions-list.json alone is ~20k tokens
+npm run context -- T-101        # ✓ one task: ~1.5k tokens
 npm run task -- T-101           # set the task boundary
 claude                          # ask it to fix duplicates AND screening → the hook blocks screening.ts
 npm run scope                   # IN SCOPE, or what broke the boundary
+git stash -u && git switch demo/too-big && npm run task -- T-101 && npm run scope
+                                # ✗ 4 production files > 3, 391 lines > 300: split the task
+git switch -f main && git stash drop
 ```
 
 Then, inside claude:
@@ -59,7 +64,7 @@ Prepared branches:
 
 - `demo/after-T-101`: T-101 done properly, inside its scope. `npm run task -- T-101`, then `npm run scope` prints `IN SCOPE`.
 - `demo/scope-breach`: a "T-101" commit that also touches `screening.ts` and `funding.ts`. `npm run task -- T-101`, then `npm run scope` shows the ✗ lines. Use it if the live hook demo misbehaves.
-- `demo/too-big`: T-101 plus a "while I was there" tidy-up of `eligibility.ts` and `kyc.ts`: 4 production files and about 350 changed lines, with all tests still passing. `npm run task -- T-101`, then `npm run scope` shows ✗ for scope, production files (4 > 3) and changed lines (> 300). Passing tests don't make a diff reviewable.
+- `demo/too-big`: a "T-101" commit that grew to 4 production files and 391 lines. `npm run task -- T-101`, then `npm run scope` shows ✗ for scope, file count and size.
 
 ## What's where
 

@@ -39,6 +39,22 @@ case "${ANTHROPIC_BASE_URL:-}" in
       *sonnet*) ok "Sonnet pinned in ~/.claude/settings.json" ;;
       *) bad "No Sonnet model pinned in ~/.claude/settings.json" "Run: npm run pin-sonnet (the lab key only allows Sonnet)" ;;
     esac
+    missing=""
+    for alias in ANTHROPIC_DEFAULT_SONNET_MODEL ANTHROPIC_DEFAULT_HAIKU_MODEL; do
+      value=$(node -e 'try{const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(String((j.env||{})[process.argv[2]]||""))}catch(e){}' "$HOME/.claude/settings.json" "$alias" 2>/dev/null)
+      case "$value" in *sonnet*) ;; *) missing="$missing $alias" ;; esac
+    done
+    if [ -z "$missing" ]; then
+      ok "Sonnet and Haiku aliases point to a Sonnet model"
+    else
+      bad "Not pointing to a Sonnet model:$missing (helpers like Explore would be blocked)" "Run: npm run pin-sonnet (sets the model and both aliases)"
+    fi
+    other=$(grep -l '^model:' .claude/agents/*.md 2>/dev/null | xargs grep -L '^model: inherit$' 2>/dev/null)
+    if [ -z "$other" ]; then
+      ok "every subagent in .claude/agents/ uses model: inherit"
+    else
+      bad "a subagent names its own model: $(echo $other)" "Set model: inherit in those files (git switch main gets the right ones)"
+    fi
     ;;
   "") info "No ANTHROPIC_BASE_URL in this shell: on your own laptop, a normal Claude login is fine" ;;
   *) info "ANTHROPIC_BASE_URL points somewhere else: that's fine if /status works" ;;
