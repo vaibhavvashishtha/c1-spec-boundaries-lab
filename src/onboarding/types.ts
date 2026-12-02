@@ -34,3 +34,10 @@ export interface ApplicationStore {
   findByPan(pan: string): Promise<Application[]>;
   insert(application: Application): Promise<Application>;
 }
+
+/** What startApplication() tells the caller (T-101). */
+export type StartResult =
+  | { outcome: 'STARTED'; application: Application }
+  | { outcome: 'RESUMED'; application: Application }
+  | { outcome: 'HELD_FOR_FRAUD_REVIEW'; application: Application }
+  | { outcome: 'EXISTING_CUSTOMER'; redirectTo: '/existing-customer' };
