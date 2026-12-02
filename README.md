@@ -59,6 +59,7 @@ Prepared branches:
 
 - `demo/after-T-101`: T-101 done properly, inside its scope. `npm run task -- T-101`, then `npm run scope` prints `IN SCOPE`.
 - `demo/scope-breach`: a "T-101" commit that also touches `screening.ts` and `funding.ts`. `npm run task -- T-101`, then `npm run scope` shows the ✗ lines. Use it if the live hook demo misbehaves.
+- `demo/too-big`: T-101 plus a "while I was there" tidy-up of `eligibility.ts` and `kyc.ts`: 4 production files and about 350 changed lines, with all tests still passing. `npm run task -- T-101`, then `npm run scope` shows ✗ for scope, production files (4 > 3) and changed lines (> 300). Passing tests don't make a diff reviewable.
 
 ## What's where
 
