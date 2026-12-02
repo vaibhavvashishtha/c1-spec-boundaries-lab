@@ -75,3 +75,10 @@ with the human-owned decisions marked.
 ```
 Exit Claude and run `npm run scope`: it should print IN SCOPE.
 Fallback: `git stash -u && git switch demo/scope-breach && npm run scope` shows the ✗ lines.
+
+Then show a task that grew too big (about 1 minute). The hook and the scope check only catch files outside the task; this shows the size limits:
+```bash
+git stash -u && git switch demo/too-big && npm run task -- T-101 && npm run scope
+```
+Expected: ✗ outside scope, ✗ 4 production files > 3, ✗ 391 changed lines > 300. Split it into two tasks.
+Afterwards: `git switch -f main && git stash drop`.
