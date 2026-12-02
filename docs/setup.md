@@ -16,8 +16,10 @@ npm run doctor         # ends with ALL GOOD
 claude                 # then /status, then /exit
 ```
 
-- `npm run pin-sonnet` sets `"model": "claude-sonnet-4-6"` and turns off auto-update in
-  `~/.claude/settings.json`. It keeps your other settings and is safe to run twice.
+- `npm run pin-sonnet` sets `"model": "claude-sonnet-4-6"`, points the `ANTHROPIC_DEFAULT_SONNET_MODEL` and
+  `ANTHROPIC_DEFAULT_HAIKU_MODEL` aliases at the same model (built-in helpers such as the Explore subagent use
+  Haiku, which the lab key blocks), and turns off auto-update in `~/.claude/settings.json`. It keeps your other
+  settings and is safe to run twice.
 - `npm run doctor` checks Node 22+, npm, git, your git email, Claude Code, the Sonnet pin (only when the lab's
   OpenRouter connection is set) and `npm test`. It ends with `ALL GOOD` or a numbered list of fixes.
 - In `claude`, `/status` shows the model and connection. `/exit` quits.

@@ -2,7 +2,7 @@
 name: spec-reviewer
 description: Reviews one section of the OCA-1 brief or a spec for ambiguities, missing edge cases and decisions a human must own. Read-only.
 tools: Read, Grep, Glob
-model: sonnet
+model: inherit
 maxTurns: 8
 ---
 
