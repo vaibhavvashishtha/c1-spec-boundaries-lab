@@ -1,5 +1,7 @@
 // npm run scope: checks the working diff (plus untracked files) against the current task card.
-// It compares with main's files (on main, that's HEAD), so a demo branch shows only what it changed.
+// A file counts as changed only if it differs from main AND from `git merge-base main HEAD` (or is untracked),
+// so a commit that lands on main later (a README fix, say) doesn't show up as "out of scope" on a branch.
+// Line counts come from the diff against main. On main itself both bases are HEAD.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,9 +17,14 @@ let base = 'HEAD';
 try { base = git('rev-parse', '--verify', '--quiet', 'main'); } catch { /* no main branch: compare with HEAD */ }
 const label = base === git('rev-parse', 'HEAD') || base === 'HEAD' ? 'HEAD' : `main (${base.slice(0, 7)})`;
 
+let mergeBase = base;
+try { mergeBase = git('merge-base', base, 'HEAD'); } catch { /* unrelated histories: use main only */ }
+const sinceMergeBase = new Set(git('diff', '--name-only', mergeBase).split('\n').filter(Boolean));
+
 const changed = new Map<string, number>();
 for (const line of git('diff', '--numstat', base).split('\n').filter(Boolean)) {
   const [added = '0', deleted = '0', file = ''] = line.split('\t');
+  if (!sinceMergeBase.has(file)) continue; // differs only because main moved on
   changed.set(file, (Number(added) || 0) + (Number(deleted) || 0));
 }
 for (const file of git('ls-files', '--others', '--exclude-standard').split('\n').filter(Boolean)) {

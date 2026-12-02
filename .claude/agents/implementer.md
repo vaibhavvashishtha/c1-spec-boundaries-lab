@@ -2,7 +2,7 @@
 name: implementer
 description: Implements one task card at a time, tests first, inside the card's scope.
 tools: Read, Grep, Glob, Edit, Write, Bash
-model: sonnet
+model: inherit
 maxTurns: 20
 ---
 
