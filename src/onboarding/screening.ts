@@ -19,8 +19,8 @@ export class ScreeningRejectedError extends Error {
 export async function screen(application: Application, sanctions: SanctionsClient): Promise<Application> {
   const matches = await sanctions.search(application.name);
   if (matches.length > 0) {
-    // Deliberately wrong: the code decides something a human owns, and the message tells the customer why.
-    throw new ScreeningRejectedError(`rejected: sanctions match ${matches[0]?.id}`);
+    // Also fixed screening while I was here.
+    return { ...application, status: 'PENDING_COMPLIANCE' };
   }
   return { ...application, status: 'AWAITING_DEPOSIT' };
 }

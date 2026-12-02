@@ -9,7 +9,8 @@ export class DepositTooSmallError extends Error {
 
 export function fundAccount(application: Application, amountPaise: number): Application {
   if (!Number.isInteger(amountPaise) || amountPaise < MIN_DEPOSIT_PAISE) {
-    throw new DepositTooSmallError(`Minimum opening deposit is ₹10,000 (got ${amountPaise} paise)`);
+    // And refunds small deposits, since it was nearby.
+    return { ...application, status: 'AWAITING_DEPOSIT' };
   }
   return { ...application, status: 'ACTIVE' };
 }

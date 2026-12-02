@@ -8,10 +8,6 @@ export class IneligibleError extends Error {
   readonly status = 422;
 }
 
-export class DuplicateApplicationError extends Error {
-  readonly status = 409;
-}
-
 const CLOSED = ['DECLINED', 'EXPIRED'];
 
 export async function startApplication(
@@ -24,8 +20,10 @@ export async function startApplication(
   }
 
   const existing = await store.findByPan(applicant.pan);
-  if (existing.some((a) => !CLOSED.includes(a.status))) {
-    throw new DuplicateApplicationError(`An application already exists for PAN ${applicant.pan}`);
+  const open = existing.find((a) => !CLOSED.includes(a.status));
+  if (open && open.mobile === applicant.mobile) return open; // resume
+  if (open) {
+    return store.insert({ ...applicant, id: randomUUID(), status: 'PENDING_FRAUD_REVIEW', createdAt: now });
   }
 
   return store.insert({ ...applicant, id: randomUUID(), status: 'STARTED', createdAt: now });
