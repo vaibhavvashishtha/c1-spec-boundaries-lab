@@ -25,6 +25,11 @@ export async function startServer(port = 0, log: Log = () => {}): Promise<Server
     { method: 'POST', path: /^\/orders\/([^/]+)\/cancel$/, handler: async (_req, res, _body, [id = '']) => {
       try { send(res, 200, { data: await service.cancel(id) }); } catch (err) { sendError(res, err); }
     } },
+    // v2 cancel, from the draft contracts/cancel.v2.yaml: de-duplicated on X-Request-Id.
+    { method: 'POST', path: /^\/v2\/orders\/([^/]+)\/cancel$/, handler: async (req, res, _body, [id = '']) => {
+      const requestId = req.headers['x-request-id'];
+      try { send(res, 200, { data: await service.cancelByRequestId(typeof requestId === 'string' ? requestId : undefined, id) }); } catch (err) { sendError(res, err); }
+    } },
     { method: 'GET', path: /^\/__counters$/, handler: async (_req, res) => send(res, 200, service.counters) },
   ];
 

@@ -81,6 +81,17 @@ export class OrderService {
     return order;
   }
 
+  // v2 cancel, as the draft contract says: de-duplicate on X-Request-Id. A request with an ID already seen
+  // gets the stored result; a request with no ID is processed.
+  private seenRequests = new Map<string, Order>();
+  async cancelByRequestId(requestId: string | undefined, id: string): Promise<Order> {
+    const seen = requestId ? this.seenRequests.get(requestId) : undefined;
+    if (seen) return seen;
+    const order = await this.cancel(id);
+    if (requestId) this.seenRequests.set(requestId, order);
+    return order;
+  }
+
   private async slowOnce(key: string, slow: boolean): Promise<void> {
     if (!slow || this.slowDone.has(key)) return;
     this.slowDone.add(key);
