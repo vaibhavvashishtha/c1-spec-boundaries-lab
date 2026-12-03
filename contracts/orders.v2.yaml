@@ -1,0 +1,126 @@
+# Kartly order API v2: create order. Follows docs/s4/orders-spec.md (the retry rule, AC-1 to AC-6).
+openapi: 3.1.0
+info:
+  title: Kartly Order API
+  version: "2"
+  description: |
+    Partners submit orders. Each order triggers one shipment and one card payment capture.
+    The version is in the path. POST /orders stays v1, unchanged, until its sunset date (see the Sunset header).
+servers:
+  - url: https://api.kartly.example
+paths:
+  /v2/orders:
+    post:
+      summary: Create an order, safely retryable for 24 hours
+      operationId: createOrderV2
+      description: |
+        Send the same Idempotency-Key on every attempt for the same purchase. A retry with the same key and the same
+        body returns the original order (201, Idempotent-Replayed: true) and creates nothing new. A retry that arrives
+        while the first attempt is still being worked on gets 409 REQUEST_IN_PROGRESS with Retry-After.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderRequest" }
+      responses:
+        "201":
+          description: The order exists. On a replay it is the original order, and nothing new was created.
+          headers:
+            Idempotent-Replayed:
+              description: "true when this is the stored result of an earlier attempt with the same key."
+              schema: { type: string, enum: ["true"] }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Order" }
+        "400":
+          description: "UNSUPPORTED_VERSION: the path names a version Kartly doesn't serve. Don't retry; call /v2."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "402":
+          description: "PAYMENT_DECLINED: the bank declined the payment; nothing was captured. Don't retry the same token."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: |
+            OUT_OF_STOCK: an item is out of stock. Don't retry the same request.
+            REQUEST_IN_PROGRESS: an earlier attempt with this key is still being worked on. Retry after Retry-After seconds, with the same key and body.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent with REQUEST_IN_PROGRESS only.
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: |
+            VALIDATION_FAILED: the request is invalid, or has no Idempotency-Key. Fix it; don't retry as is.
+            ADDRESS_UNDELIVERABLE: Kartly doesn't deliver to this address. Fix the address first.
+            IDEMPOTENCY_KEY_REUSED: this key was already used for a different body. Nothing was created; use a new key for a new purchase.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Identifies the purchase, not the attempt: send the same value on every retry of the same purchase,
+        and a new value for a new purchase. Kept for 24 hours. 1 to 255 characters.
+      schema: { type: string, minLength: 1, maxLength: 255, example: qb-purchase-88412 }
+  schemas:
+    OrderRequest:
+      type: object
+      required: [partnerOrderRef, items, deliveryAddress, paymentToken]
+      properties:
+        partnerOrderRef: { type: string, description: "The partner's own reference for this order." }
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [sku, quantity]
+            properties:
+              sku: { type: string, example: SKU-KETTLE }
+              quantity: { type: integer, minimum: 1 }
+        deliveryAddress:
+          type: object
+          required: [line1, city, pincode]
+          properties:
+            line1: { type: string }
+            city: { type: string }
+            pincode: { type: string, pattern: "^[0-9]{6}$" }
+        paymentToken: { type: string, description: "A card token from the bank's payments team." }
+    Order:
+      type: object
+      required: [id, partnerOrderRef, status, totalPaise]
+      properties:
+        id: { type: string, example: KRT-1001 }
+        partnerOrderRef: { type: string }
+        status: { type: string, enum: [CONFIRMED, CANCELLED] }
+        totalPaise: { type: integer, description: Amount in paise. }
+    Error:
+      type: object
+      required: [code, message, retryable]
+      properties:
+        code:
+          type: string
+          enum:
+            - VALIDATION_FAILED
+            - OUT_OF_STOCK
+            - PAYMENT_DECLINED
+            - ADDRESS_UNDELIVERABLE
+            - UNSUPPORTED_VERSION
+            - REQUEST_IN_PROGRESS
+            - IDEMPOTENCY_KEY_REUSED
+        message: { type: string, description: For people. Partners decide on code and retryable, never on this text. }
+        retryable: { type: boolean, description: "true only for REQUEST_IN_PROGRESS: retry the same request after Retry-After." }
