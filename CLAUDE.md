@@ -10,3 +10,19 @@ bank (OCA-1). Node 22, TypeScript run with `tsx`, vitest. No database, no server
   `PENDING_*` status; never pick a default.
 - If the brief doesn't answer a question, stop and ask. Don't guess.
 - Amounts are integers in paise. Imports use `.js` suffixes.
+
+## Session 4 · Kartly order API
+
+Kartly's order API (`src/orders/`), called by six partners. The spec is `docs/s4/orders-spec.md`. Here there *is*
+a server: `node:http`, no framework, no database.
+
+- **The retry rule (from the spec, word for word):** "A retried submission of the same purchase must return the
+  original result and must not create a second order, shipment or capture, however late the retry arrives within 24 hours."
+- **Partners** (`docs/s4/partners.md`): QuickBasket and CartCo time out at 3 s and retry at once with the same body;
+  Bazaarly sends a new `X-Request-Id` on every attempt; GiftGrid waits 5 s before a retry; ShopNest omits the version
+  and expects the latest, CartCo omits it and expects v1; MetroMart retries by hand the next morning.
+- **Never use a per-request ID as an idempotency key.** The key identifies the purchase (or the cancellation), so
+  every retry of it sends the same key.
+- Commands: `npm run check`, `npm run contract-check`, `npm run collection`, `npm run replay -- incident`,
+  `npm run replay -- cancel`, `npm run scope` after each task.
+- **Done = `npm run evidence` passes** (it ends with READY TO SHIP).
