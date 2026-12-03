@@ -1,0 +1,9 @@
+{
+  "name": "Failure 1: invalid request (quantity 0)",
+  "partner": "Bazaarly",
+  "method": "POST",
+  "path": "/v2/orders",
+  "headers": { "Idempotency-Key": "bazaarly-purchase-40017" },
+  "body": { "partnerOrderRef": "BZ-40017", "items": [{ "sku": "SKU-TEA", "quantity": 0 }], "deliveryAddress": { "line1": "14 Lake View Road", "city": "Pune", "pincode": "411001" }, "paymentToken": "tok_bz_40017" },
+  "expect": { "status": 422, "code": "VALIDATION_FAILED" }
+}

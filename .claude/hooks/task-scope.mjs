@@ -14,7 +14,8 @@ const file = relative(root, resolve(root, filePath)).split(sep).join('/');
 if (file.startsWith('..')) process.exit(0); // outside this project: not this hook's job
 
 const taskFile = join(root, '.current-task');
-const id = existsSync(taskFile) ? readFileSync(taskFile, 'utf8').trim() : '';
+// The first word is the task id (Session 4 cards add the commit they started from after it).
+const id = existsSync(taskFile) ? readFileSync(taskFile, 'utf8').trim().split(/\s+/)[0] : '';
 if (!id) {
   console.error('Reminder: no current task is set. Run npm run task -- T-101 to set the task boundary.');
   process.exit(0);

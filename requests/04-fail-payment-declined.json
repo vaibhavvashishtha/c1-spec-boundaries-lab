@@ -1,0 +1,9 @@
+{
+  "name": "Failure 3: payment declined",
+  "partner": "GiftGrid",
+  "method": "POST",
+  "path": "/v2/orders",
+  "headers": { "Idempotency-Key": "giftgrid-purchase-9031" },
+  "body": { "partnerOrderRef": "GG-9031", "items": [{ "sku": "SKU-KETTLE", "quantity": 1 }], "deliveryAddress": { "line1": "14 Lake View Road", "city": "Pune", "pincode": "411001" }, "paymentToken": "tok_declined" },
+  "expect": { "status": 402, "code": "PAYMENT_DECLINED" }
+}
