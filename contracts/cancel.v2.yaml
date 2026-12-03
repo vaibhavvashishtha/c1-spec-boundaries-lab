@@ -1,0 +1,74 @@
+# Recorded AI draft for T-200 (cancel v2), kept as written for the review in move 3 of the Session 4 demo.
+openapi: 3.1.0
+info:
+  title: Kartly Order API
+  version: "2"
+  description: Partners cancel orders. Cancelling a confirmed order sends a refund to the customer's card.
+servers:
+  - url: https://api.kartly.example
+paths:
+  /v2/orders/{orderId}/cancel:
+    post:
+      summary: Cancel an order and refund the payment
+      operationId: cancelOrderV2
+      description: |
+        Cancels a confirmed order and refunds the payment. Requests are de-duplicated using X-Request-Id,
+        so the same request is never processed twice.
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string, example: CC-20931 }
+        - name: X-Request-Id
+          in: header
+          required: false
+          description: A unique identifier for the request, unique per request. Used to de-duplicate requests.
+          schema: { type: string, format: uuid }
+        - name: X-Api-Version
+          in: header
+          required: false
+          description: The API version to use. If omitted, the latest version is used.
+          schema: { type: string, example: "2" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  enum: [CUSTOMER_REQUEST, OUT_OF_STOCK, FRAUD_SUSPECTED, OTHER]
+            example: { reason: CUSTOMER_REQUEST }
+      responses:
+        "200":
+          description: The order was cancelled and a refund sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/Order" }
+              example:
+                data: { id: CC-20931, partnerOrderRef: CARTCO-5531, status: CANCELLED, totalPaise: 189900 }
+        "400":
+          description: The request could not be processed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { error: Bad request, message: Order CC-20931 is already cancelled }
+components:
+  schemas:
+    Order:
+      type: object
+      required: [id, partnerOrderRef, status, totalPaise]
+      properties:
+        id: { type: string }
+        partnerOrderRef: { type: string }
+        status: { type: string, enum: [CONFIRMED, CANCELLED] }
+        totalPaise: { type: integer, description: Total in paise. }
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        message: { type: string }
