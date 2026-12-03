@@ -14,12 +14,19 @@
     "scope": "tsx scripts/scope-check.ts",
     "context": "tsx scripts/context-budget.ts",
     "doctor": "bash scripts/doctor.sh",
-    "pin-sonnet": "bash scripts/pin-sonnet.sh"
+    "pin-sonnet": "bash scripts/pin-sonnet.sh",
+    "check": "npm test && npm run typecheck",
+    "serve": "tsx src/orders/server.ts",
+    "contract-check": "tsx scripts/contract-check.ts",
+    "collection": "tsx scripts/collection.ts",
+    "replay": "tsx scripts/replay.ts",
+    "evidence": "tsx scripts/evidence.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   }
 }

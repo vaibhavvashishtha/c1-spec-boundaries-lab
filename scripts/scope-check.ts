@@ -2,23 +2,32 @@
 // A file counts as changed only if it differs from main AND from `git merge-base main HEAD` (or is untracked),
 // so a commit that lands on main later (a README fix, say) doesn't show up as "out of scope" on a branch.
 // Line counts come from the diff against main. On main itself both bases are HEAD.
+// A card with `base: head` (Session 4) is measured from the commit recorded by npm run task instead.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { currentTaskId, fail, readCard, root } from './cards.js';
+import { currentTask, fail, readCard, root } from './cards.js';
 
 const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 
-const id = currentTaskId();
-if (!id) fail('No current task. Run: npm run task -- T-101');
-const card = readCard(id);
+const task = currentTask();
+if (!task) fail('No current task. Run: npm run task -- T-101');
+const card = readCard(task.id);
 
 let base = 'HEAD';
-try { base = git('rev-parse', '--verify', '--quiet', 'main'); } catch { /* no main branch: compare with HEAD */ }
-const label = base === git('rev-parse', 'HEAD') || base === 'HEAD' ? 'HEAD' : `main (${base.slice(0, 7)})`;
-
-let mergeBase = base;
-try { mergeBase = git('merge-base', base, 'HEAD'); } catch { /* unrelated histories: use main only */ }
+let label: string;
+let mergeBase: string;
+if (card.base === 'head') {
+  if (!task.base) fail(`${card.id} is measured from the commit where it was set. Run: npm run task -- ${card.id}`);
+  base = task.base;
+  mergeBase = base;
+  label = `the commit where ${card.id} was set (${base.slice(0, 7)})`;
+} else {
+  try { base = git('rev-parse', '--verify', '--quiet', 'main'); } catch { /* no main branch: compare with HEAD */ }
+  label = base === git('rev-parse', 'HEAD') || base === 'HEAD' ? 'HEAD' : `main (${base.slice(0, 7)})`;
+  mergeBase = base;
+  try { mergeBase = git('merge-base', base, 'HEAD'); } catch { /* unrelated histories: use main only */ }
+}
 const sinceMergeBase = new Set(git('diff', '--name-only', mergeBase).split('\n').filter(Boolean));
 
 const changed = new Map<string, number>();

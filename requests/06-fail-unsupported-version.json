@@ -1,0 +1,9 @@
+{
+  "name": "Failure 5: unsupported version",
+  "partner": "ShopNest",
+  "method": "POST",
+  "path": "/v3/orders",
+  "headers": { "Idempotency-Key": "shopnest-purchase-70002" },
+  "body": { "partnerOrderRef": "SN-70002", "items": [{ "sku": "SKU-MUG", "quantity": 1 }], "deliveryAddress": { "line1": "14 Lake View Road", "city": "Pune", "pincode": "411001" }, "paymentToken": "tok_sn_70002" },
+  "expect": { "status": 400, "code": "UNSUPPORTED_VERSION" }
+}
