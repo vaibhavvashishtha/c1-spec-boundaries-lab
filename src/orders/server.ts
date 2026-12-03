@@ -1,7 +1,7 @@
 // A tiny HTTP server for Kartly's order API (node:http, no framework). startServer(0) picks a free port.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { OrderError, send, sendError } from './errors.js';
+import { OrderError, send, sendError, sendV2Error } from './errors.js';
 import { type Counters, type Log, OrderService } from './orders.js';
 
 export interface ServerHandle {
@@ -17,13 +17,6 @@ type Handler = (req: IncomingMessage, res: ServerResponse, body: unknown, params
 export const V1_SUNSET = 'Wed, 30 Jun 2027 23:59:59 GMT';
 const V1_HEADERS = { Deprecation: 'true', Sunset: V1_SUNSET, Link: '</v2/orders>; rel="successor-version"' };
 
-const IDEMPOTENCY_STATUS: Record<string, number> = { REQUEST_IN_PROGRESS: 409, IDEMPOTENCY_KEY_REUSED: 422, VALIDATION_FAILED: 422 };
-function sendV2Error(res: ServerResponse, err: unknown): void {
-  const code = err instanceof OrderError ? err.code : '';
-  const status = IDEMPOTENCY_STATUS[code];
-  if (!status || !(err instanceof OrderError)) return sendError(res, err); // T-203 gives the other failures their own codes
-  send(res, status, { code, message: err.message }, code === 'REQUEST_IN_PROGRESS' ? { 'Retry-After': '1' } : {});
-}
 interface Route { method: string; path: RegExp; handler: Handler }
 
 export async function startServer(port = 0, log: Log = () => {}): Promise<ServerHandle> {
@@ -48,6 +41,10 @@ export async function startServer(port = 0, log: Log = () => {}): Promise<Server
         send(res, 201, { data: order }, replayed ? { 'Idempotent-Replayed': 'true' } : {});
       } catch (err) { sendV2Error(res, err); }
     } },
+    // Any other version in the path, for example /v3/orders: v1 is /orders, v2 is /v2/orders.
+    { method: '*', path: /^\/v(?!2\/)\d+\//, handler: async (_req, res) => {
+      sendV2Error(res, new OrderError('UNSUPPORTED_VERSION', 'Supported: /v2/orders, and /orders (v1, deprecated)'));
+    } },
     { method: 'GET', path: /^\/__counters$/, handler: async (_req, res) => send(res, 200, service.counters) },
   ];
 
@@ -65,12 +62,15 @@ export async function startServer(port = 0, log: Log = () => {}): Promise<Server
     const path = new URL(req.url ?? '/', 'http://localhost').pathname;
     const matches = routes.filter((r) => r.path.test(path));
     if (matches.length === 0) return send(res, 404, { error: 'Not found' });
-    const route = matches.find((r) => r.method === req.method);
+    const route = matches.find((r) => r.method === req.method || r.method === '*');
     if (!route) return send(res, 405, { error: 'Method not allowed' });
 
     const raw = await readBody(req);
     let body: unknown;
-    try { body = raw ? JSON.parse(raw) : undefined; } catch { return sendError(res, new Error('The body is not valid JSON')); }
+    try { body = raw ? JSON.parse(raw) : undefined; } catch {
+      const invalid = new OrderError('VALIDATION_FAILED', 'The body is not valid JSON');
+      return path.startsWith('/v2/') ? sendV2Error(res, invalid) : sendError(res, invalid);
+    }
     await route.handler(req, res, body, route.path.exec(path)?.slice(1) ?? []);
   }
 
