@@ -37,11 +37,18 @@ const UNDELIVERABLE_PINCODE = '000000';
 
 export type Log = (event: string) => void;
 
+// Idempotency: one entry per Idempotency-Key, kept 24 hours. `order` is empty while the first attempt is still running.
+export const KEY_TTL_MS = 24 * 60 * 60 * 1000;
+interface KeyEntry { body: string; at: number; order?: Order }
+export interface CreateResult { order: Order; replayed: boolean }
+
 export class OrderService {
   readonly orders = new Map<string, Order>();
   readonly counters: Counters = { orders: 0, shipments: 0, captures: 0, refunds: 0 };
   private seq = 1000;
   private slowDone = new Set<string>();
+  private keys = new Map<string, KeyEntry>();
+  now = () => Date.now();
 
   constructor(private readonly log: Log = () => {}) {
     // CartCo's order from the cancel incident already exists.
@@ -69,6 +76,27 @@ export class OrderService {
     return order;
   }
 
+  // The retry rule: the same purchase (same key, same body) within 24 hours returns the original order.
+  async createOnce(key: string, input: unknown): Promise<CreateResult> {
+    const body = canonical(input);
+    const seen = this.keys.get(key);
+    if (seen && this.now() - seen.at < KEY_TTL_MS) {
+      if (seen.body !== body) throw new OrderError('IDEMPOTENCY_KEY_REUSED', 'This Idempotency-Key was already used for a different request');
+      if (!seen.order) throw new OrderError('REQUEST_IN_PROGRESS', 'An earlier attempt with this Idempotency-Key is still being worked on');
+      this.log(`replayed order ${seen.order.id} for Idempotency-Key ${key}: nothing new created`);
+      return { order: seen.order, replayed: true };
+    }
+    const entry: KeyEntry = { body, at: this.now() };
+    this.keys.set(key, entry);
+    try {
+      entry.order = await this.create(input);
+      return { order: entry.order, replayed: false };
+    } catch (err) {
+      this.keys.delete(key); // nothing was created, so the purchase can be tried again
+      throw err;
+    }
+  }
+
   async cancel(id: string): Promise<Order> {
     const order = this.orders.get(id);
     if (!order) throw new OrderError('ORDER_NOT_FOUND', `No order ${id}`);
@@ -86,6 +114,15 @@ export class OrderService {
     this.slowDone.add(key);
     await new Promise((r) => setTimeout(r, SLOW_MS));
   }
+}
+
+// The same JSON with keys in any order gives the same string.
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${canonical((value as Record<string, unknown>)[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
 }
 
 function validate(input: unknown): OrderRequest {
