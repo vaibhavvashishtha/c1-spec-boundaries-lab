@@ -1,0 +1,91 @@
+# A sample AI first draft of contracts/orders.v2.yaml, kept as written. Review it against
+# docs/s4/review-checklist.md and docs/s4/orders-spec.md before you trust it (LAB-S4.md part 3).
+openapi: 3.1.0
+info:
+  title: Kartly Order API
+  version: "2"
+  description: Partners submit orders. Each order triggers a shipment and a card payment capture.
+servers:
+  - url: https://api.kartly.example
+paths:
+  /v2/orders:
+    post:
+      summary: Create an order
+      operationId: createOrderV2
+      description: |
+        Creates an order. Duplicate submissions are detected automatically: an order from the same customer with
+        the same total within 60 seconds is treated as a duplicate and the existing order is returned.
+        Requests can also be de-duplicated with X-Request-Id.
+      parameters:
+        - name: X-Request-Id
+          in: header
+          required: false
+          description: A unique identifier for the request, unique per request. Used to de-duplicate requests.
+          schema: { type: string, format: uuid }
+        - name: X-Api-Version
+          in: header
+          required: false
+          description: The API version to use. If omitted, the latest version is used.
+          schema: { type: string, example: "2" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderRequest" }
+            example:
+              partnerOrderRef: SN-2001
+              items: [{ sku: SKU-MUG, quantity: 2 }]
+              deliveryAddress: { line1: 14 Lake View Road, city: Pune, pincode: "411001" }
+              paymentToken: tok_sn_2001
+      responses:
+        "201":
+          description: The order was created, its shipment requested and its payment captured.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/Order" }
+        "400":
+          description: The request could not be processed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { error: Bad request, message: The payment was declined }
+components:
+  schemas:
+    OrderRequest:
+      type: object
+      required: [partnerOrderRef, items, deliveryAddress, paymentToken]
+      properties:
+        partnerOrderRef: { type: string }
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [sku, quantity]
+            properties:
+              sku: { type: string }
+              quantity: { type: integer, minimum: 1 }
+        deliveryAddress:
+          type: object
+          required: [line1, city, pincode]
+          properties:
+            line1: { type: string }
+            city: { type: string }
+            pincode: { type: string, pattern: "^[0-9]{6}$" }
+        paymentToken: { type: string }
+    Order:
+      type: object
+      required: [id, partnerOrderRef, status, totalPaise]
+      properties:
+        id: { type: string }
+        partnerOrderRef: { type: string }
+        status: { type: string, enum: [CONFIRMED, CANCELLED] }
+        totalPaise: { type: integer, description: Total in paise. }
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        message: { type: string }
