@@ -1,0 +1,9 @@
+{
+  "name": "A v1 call still works, and says it is deprecated",
+  "partner": "CartCo",
+  "method": "POST",
+  "path": "/orders",
+  "headers": {},
+  "body": { "partnerOrderRef": "CC-5601", "items": [{ "sku": "SKU-TEA", "quantity": 1 }], "deliveryAddress": { "line1": "14 Lake View Road", "city": "Pune", "pincode": "411001" }, "paymentToken": "tok_cc_5601" },
+  "expect": { "status": 201, "headers": { "Deprecation": "true" } }
+}

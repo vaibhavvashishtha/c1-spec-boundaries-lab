@@ -1,0 +1,9 @@
+{
+  "name": "Create an order (happy path)",
+  "partner": "ShopNest",
+  "method": "POST",
+  "path": "/v2/orders",
+  "headers": { "Idempotency-Key": "shopnest-purchase-70001" },
+  "body": { "partnerOrderRef": "SN-70001", "items": [{ "sku": "SKU-MUG", "quantity": 2 }], "deliveryAddress": { "line1": "14 Lake View Road", "city": "Pune", "pincode": "411001" }, "paymentToken": "tok_sn_70001" },
+  "expect": { "status": 201 }
+}

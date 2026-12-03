@@ -1,0 +1,9 @@
+{
+  "name": "Failure 4: undeliverable address",
+  "partner": "CartCo",
+  "method": "POST",
+  "path": "/v2/orders",
+  "headers": { "Idempotency-Key": "cartco-purchase-5590" },
+  "body": { "partnerOrderRef": "CC-5590", "items": [{ "sku": "SKU-TEA", "quantity": 1 }], "deliveryAddress": { "line1": "Plot 9, Outer Ring", "city": "Nowhere", "pincode": "000000" }, "paymentToken": "tok_cc_5590" },
+  "expect": { "status": 422, "code": "ADDRESS_UNDELIVERABLE" }
+}

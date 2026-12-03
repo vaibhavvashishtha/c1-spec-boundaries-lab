@@ -1,0 +1,9 @@
+{
+  "name": "Failure 2: out of stock",
+  "partner": "MetroMart",
+  "method": "POST",
+  "path": "/v2/orders",
+  "headers": { "Idempotency-Key": "metromart-purchase-22014" },
+  "body": { "partnerOrderRef": "MM-22014", "items": [{ "sku": "SKU-SOLD-OUT", "quantity": 1 }], "deliveryAddress": { "line1": "14 Lake View Road", "city": "Pune", "pincode": "411001" }, "paymentToken": "tok_mm_22014" },
+  "expect": { "status": 409, "code": "OUT_OF_STOCK" }
+}

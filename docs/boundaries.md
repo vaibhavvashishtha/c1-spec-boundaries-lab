@@ -15,6 +15,8 @@ How much work can you hand to an AI agent? Three things limit it. This repo make
   the files it should read (`reads`) and two limits. `npm run scope` checks a diff against them.
   `npm run scope` checks four rules: every file is in scope, at most max_prod_files production files, at most
   max_changed_lines changed lines, and no change to brief/. The demo/too-big branch shows rules 2 and 3 failing.
+  Session 4 cards add `base: head`: `npm run task` records the current commit, and `npm run scope` measures the
+  task from there, so you can commit as you go.
 - **Agent.** `.claude/settings.json` denies `git push`, reading `.env` files and editing `brief/`. The
   `PreToolUse` hook blocks any edit outside the current task's scope. Each subagent in `.claude/agents/` has
   only the tools it needs and a `maxTurns` limit. The spec reviewer can't edit at all.

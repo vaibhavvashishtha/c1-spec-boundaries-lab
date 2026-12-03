@@ -1,0 +1,9 @@
+{
+  "name": "No Idempotency-Key on v2",
+  "partner": "QuickBasket",
+  "method": "POST",
+  "path": "/v2/orders",
+  "headers": {},
+  "body": { "partnerOrderRef": "QB-90210", "items": [{ "sku": "SKU-TEA", "quantity": 1 }], "deliveryAddress": { "line1": "14 Lake View Road", "city": "Pune", "pincode": "411001" }, "paymentToken": "tok_qb_90210" },
+  "expect": { "status": 422, "code": "VALIDATION_FAILED" }
+}
