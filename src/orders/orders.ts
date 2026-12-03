@@ -81,15 +81,26 @@ export class OrderService {
     return order;
   }
 
-  // v2 cancel, as the draft contract says: de-duplicate on X-Request-Id. A request with an ID already seen
-  // gets the stored result; a request with no ID is processed.
-  private seenRequests = new Map<string, Order>();
-  async cancelByRequestId(requestId: string | undefined, id: string): Promise<Order> {
-    const seen = requestId ? this.seenRequests.get(requestId) : undefined;
-    if (seen) return seen;
-    const order = await this.cancel(id);
-    if (requestId) this.seenRequests.set(requestId, order);
-    return order;
+  // v2 cancel: the Idempotency-Key identifies the cancellation, not the attempt. Kept 24 hours. While the first
+  // attempt is still running, `order` is empty and a retry is told to wait.
+  private cancelKeys = new Map<string, { orderId: string; at: number; order?: Order }>();
+  async cancelOnce(key: string, id: string): Promise<{ order: Order; replayed: boolean }> {
+    const seen = this.cancelKeys.get(key);
+    if (seen && Date.now() - seen.at < 24 * 60 * 60 * 1000) {
+      if (seen.orderId !== id) throw new OrderError('IDEMPOTENCY_KEY_REUSED', 'This Idempotency-Key was already used to cancel a different order');
+      if (!seen.order) throw new OrderError('REQUEST_IN_PROGRESS', 'An earlier cancel with this Idempotency-Key is still being worked on');
+      this.log(`replayed cancel of ${id} for Idempotency-Key ${key}: no new refund`);
+      return { order: seen.order, replayed: true };
+    }
+    const entry: { orderId: string; at: number; order?: Order } = { orderId: id, at: Date.now() };
+    this.cancelKeys.set(key, entry);
+    try {
+      entry.order = await this.cancel(id);
+      return { order: entry.order, replayed: false };
+    } catch (err) {
+      this.cancelKeys.delete(key); // nothing was refunded, so the cancel can be tried again
+      throw err;
+    }
   }
 
   private async slowOnce(key: string, slow: boolean): Promise<void> {

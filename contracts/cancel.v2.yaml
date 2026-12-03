@@ -1,34 +1,30 @@
-# Recorded AI draft for T-200 (cancel v2), kept as written for the review in move 3 of the Session 4 demo.
+# Kartly order API v2: cancel order (T-200). Corrected after review against docs/s4/orders-spec.md and
+# docs/s4/review-checklist.md: the key identifies the cancellation, it is required, the version is in the path,
+# and every failure has its own code.
 openapi: 3.1.0
 info:
   title: Kartly Order API
   version: "2"
-  description: Partners cancel orders. Cancelling a confirmed order sends a refund to the customer's card.
+  description: |
+    Partners cancel orders. Cancelling a confirmed order sends one refund to the customer's card.
+    The version is in the path. POST /orders/{orderId}/cancel stays v1, unchanged, until its sunset date.
 servers:
   - url: https://api.kartly.example
 paths:
   /v2/orders/{orderId}/cancel:
     post:
-      summary: Cancel an order and refund the payment
+      summary: Cancel an order and refund the payment, safely retryable for 24 hours
       operationId: cancelOrderV2
       description: |
-        Cancels a confirmed order and refunds the payment. Requests are de-duplicated using X-Request-Id,
-        so the same request is never processed twice.
+        Send the same Idempotency-Key on every attempt for the same cancellation. A retry with the same key returns
+        the original result (200, Idempotent-Replayed: true) and sends no second refund. A retry that arrives while
+        the first attempt is still being worked on gets 409 REQUEST_IN_PROGRESS with Retry-After.
       parameters:
         - name: orderId
           in: path
           required: true
           schema: { type: string, example: CC-20931 }
-        - name: X-Request-Id
-          in: header
-          required: false
-          description: A unique identifier for the request, unique per request. Used to de-duplicate requests.
-          schema: { type: string, format: uuid }
-        - name: X-Api-Version
-          in: header
-          required: false
-          description: The API version to use. If omitted, the latest version is used.
-          schema: { type: string, example: "2" }
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: false
         content:
@@ -42,22 +38,51 @@ paths:
             example: { reason: CUSTOMER_REQUEST }
       responses:
         "200":
-          description: The order was cancelled and a refund sent.
+          description: The order is cancelled. On a replay it is the original result, and no new refund was sent.
+          headers:
+            Idempotent-Replayed:
+              description: "true when this is the stored result of an earlier attempt with the same key."
+              schema: { type: string, enum: ["true"] }
           content:
             application/json:
               schema:
                 type: object
+                required: [data]
                 properties:
                   data: { $ref: "#/components/schemas/Order" }
-              example:
-                data: { id: CC-20931, partnerOrderRef: CARTCO-5531, status: CANCELLED, totalPaise: 189900 }
-        "400":
-          description: The request could not be processed.
+        "404":
+          description: "ORDER_NOT_FOUND: no order with this id. Don't retry."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
-              example: { error: Bad request, message: Order CC-20931 is already cancelled }
+        "409":
+          description: |
+            ALREADY_CANCELLED: the order was cancelled by a different request (another key). Don't retry.
+            REQUEST_IN_PROGRESS: an earlier attempt with this key is still being worked on. Retry after Retry-After seconds, with the same key.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent with REQUEST_IN_PROGRESS only.
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: |
+            VALIDATION_FAILED: no Idempotency-Key. Nothing was refunded; add one and retry.
+            IDEMPOTENCY_KEY_REUSED: this key was already used to cancel a different order. Use a new key.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Identifies the cancellation, not the attempt: send the same value on every retry of the same cancellation.
+        Kept for 24 hours. 1 to 255 characters.
+      schema: { type: string, minLength: 1, maxLength: 255, example: cartco-cancel-20931 }
   schemas:
     Order:
       type: object
@@ -69,6 +94,10 @@ components:
         totalPaise: { type: integer, description: Total in paise. }
     Error:
       type: object
+      required: [code, message, retryable]
       properties:
-        error: { type: string }
-        message: { type: string }
+        code:
+          type: string
+          enum: [VALIDATION_FAILED, ORDER_NOT_FOUND, ALREADY_CANCELLED, REQUEST_IN_PROGRESS, IDEMPOTENCY_KEY_REUSED]
+        message: { type: string, description: For people. Decide on code and retryable, never on message. }
+        retryable: { type: boolean, description: Whether the same request may be sent again as is. }
