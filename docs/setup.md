@@ -10,7 +10,7 @@ git clone https://github.com/vaibhavvashishtha/c1-spec-boundaries-lab.git
 cd c1-spec-boundaries-lab
 git config --global user.name "Your Name"
 git config --global user.email "you@example.com"
-npm install
+npm ci
 npm run pin-sonnet     # the lab key only allows Sonnet
 npm run doctor         # ends with ALL GOOD
 claude                 # then /status, then /exit
