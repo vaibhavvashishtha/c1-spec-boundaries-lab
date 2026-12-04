@@ -34,6 +34,9 @@ const changed = new Map<string, number>();
 for (const line of git('diff', '--numstat', base).split('\n').filter(Boolean)) {
   const [added = '0', deleted = '0', file = ''] = line.split('\t');
   if (!sinceMergeBase.has(file)) continue; // differs only because main moved on
+  // npm rewrites the lockfile on install (different npm versions write it differently). A real dependency
+  // change still shows up, because package.json changes with it.
+  if (file === 'package-lock.json') continue;
   changed.set(file, (Number(added) || 0) + (Number(deleted) || 0));
 }
 for (const file of git('ls-files', '--others', '--exclude-standard').split('\n').filter(Boolean)) {
