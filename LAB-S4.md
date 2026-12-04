@@ -21,7 +21,7 @@ git clone https://github.com/vaibhavvashishtha/c1-spec-boundaries-lab.git
 cd c1-spec-boundaries-lab
 git config --global user.name "Your Name"
 git config --global user.email "you@example.com"
-npm install
+npm ci
 npm run pin-sonnet
 npm run doctor
 ```
@@ -181,7 +181,7 @@ in a second folder. Do this right after committing T-201:
 
 ```bash
 git worktree add ../s4-T204 -b task/T-204     # after committing T-201
-cd ../s4-T204 && npm install                   # its own node_modules: don't link the main folder's
+cd ../s4-T204 && npm ci                        # its own node_modules: don't link the main folder's
 npm run task -- T-204 && claude                # in a second terminal
 ```
 
