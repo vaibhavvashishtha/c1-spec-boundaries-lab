@@ -64,7 +64,7 @@ info "To confirm: run claude, then /status, then /exit"
 echo
 echo "Project"
 if [ ! -d node_modules ]; then
-  bad "node_modules missing" "Run: npm install"
+  bad "node_modules missing" "Run: npm ci"
 elif npm test --silent >/tmp/c1-doctor-test.log 2>&1; then
   ok "npm test passes"
 else
