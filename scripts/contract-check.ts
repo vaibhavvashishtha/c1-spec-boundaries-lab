@@ -66,6 +66,53 @@ const checks: [boolean, string][] = [
     perRequest ? 'a field is described as "unique per request": a retry would get a new one, so it can\'t stop a duplicate' : 'no field is described as "unique per request"'],
 ];
 
+// Extra checks from docs/s4/review-checklist.md. Each numbered item with a rule after a "|" becomes one more check:
+//   6. **Does a 409 tell the partner when to retry?** | must contain: Retry-After
+// Items without a rule (1 to 5, already checked above) are skipped.
+// Rules: "must contain: <text>", "must not contain: <text>" (both ignore case), "must match: /<regex>/<flags>",
+// and "path: <a.b.c>" (that key exists in the YAML, following $ref). Lines without "|" and code blocks are ignored.
+const rulesFile = join(root, 'docs', 's4', 'review-checklist.md');
+if (existsSync(rulesFile)) {
+  let inCode = false;
+  for (const line of readFileSync(rulesFile, 'utf8').split('\n')) {
+    if (/^\s*```/.test(line)) { inCode = !inCode; continue; }
+    const m = inCode ? null : line.match(/^\s*(\d+)\.\s+(.+?)\s*\|\s*(must contain|must not contain|must match|path)\s*:\s*(.+?)\s*$/i);
+    if (!m) continue;
+    const [, id = '', label = '', kind = '', arg = ''] = m;
+    const name = `${id}. ${label.replace(/\*\*/g, '')}`;
+    const value = arg.replace(/^[`"']|[`"']$/g, '');
+    let ok = false;
+    let why = '';
+    switch (kind.toLowerCase()) {
+      case 'must contain':
+        ok = text.toLowerCase().includes(value.toLowerCase());
+        why = ok ? '' : ` (no "${value}" in the contract)`;
+        break;
+      case 'must not contain':
+        ok = !text.toLowerCase().includes(value.toLowerCase());
+        why = ok ? '' : ` (the contract says "${value}")`;
+        break;
+      case 'must match': {
+        const re = value.match(/^\/(.+)\/([a-z]*)$/);
+        try {
+          ok = new RegExp(re?.[1] ?? value, re ? (re[2] ?? '') : 'i').test(text);
+          why = ok ? '' : ` (nothing matches ${value})`;
+        } catch {
+          why = ` (can't read the pattern ${value})`;
+        }
+        break;
+      }
+      case 'path': {
+        const found = value.split('.').reduce((n: Node | undefined, k: string) => resolve(n)?.[k], doc);
+        ok = found !== undefined;
+        why = ok ? '' : ` (no ${value} in the contract)`;
+        break;
+      }
+    }
+    checks.push([ok, `${name}${why}`]);
+  }
+}
+
 for (const [ok, message] of checks) console.log(`${ok ? '✓' : '✗'} ${message}`);
 const passed = checks.filter(([ok]) => ok).length;
 console.log(`\n${passed === checks.length ? '✓' : '✗'} contract-check: ${passed} / ${checks.length} checks pass`);

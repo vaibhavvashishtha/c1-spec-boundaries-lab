@@ -1,4 +1,4 @@
-# Reviewing an AI-drafted contract: five checks
+# Reviewing an AI-drafted contract: six checks
 
 Go through these against the draft, one line each in `docs/review/draft-review.md`: the check, what the draft
 says (quote it), and pass or fail. Then run `npm run contract-check` and compare.
@@ -13,3 +13,8 @@ says (quote it), and pass or fail. Then run `npm run contract-check` and compare
    *Why:* ShopNest and CartCo both omit the version and expect different things, so "if omitted, latest" breaks CartCo.
 5. **Does each failure have its own code, and does it say whether to retry?**
    *Why:* a partner that can't tell "payment declined" from "try again" either gives up too early or charges twice.
+6. **When a retry arrives while the first request is still running, does the 409 say when to try again?** | must contain: Retry-After
+   *Why:* without a Retry-After, QuickBasket either retries at once and hits the same 409 again, or gives up on an order that is about to succeed.
+
+**Adding a check.** Number it after the last one and end its line with a rule after a `|`; `npm run contract-check` then runs it too.
+Rules (text ignores case): `must contain: <text>`, `must not contain: <text>`, `must match: /<regex>/`, or `path: <a.b.c>` (that key exists in the YAML, for example `paths./v2/orders.post.responses.409`). An item without a rule is for people only.
