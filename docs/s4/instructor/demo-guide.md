@@ -6,7 +6,7 @@ The demo does the five moves on **cancel** (task T-200, CartCo's double refund);
 Run everything from the repo folder. Every move has a prepared branch, so if a live run goes wrong or runs long,
 say "here's the run I recorded earlier" and switch to it.
 
-**Before class:** `npm install`, `npm run doctor` (ALL GOOD), `git switch main`, `git status` shows nothing.
+**Before class:** `npm ci`, `npm run doctor` (ALL GOOD), `git switch main`, `git status` shows nothing.
 
 > Branch names follow `-C live-s4` with a **space**: `git switch -C live-s4 s4/demo-0-start`.
 > If a switch is refused because of local changes: `git stash -u`, or `git switch -f main` to throw them away.
