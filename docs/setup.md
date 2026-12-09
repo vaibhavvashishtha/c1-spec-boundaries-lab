@@ -26,6 +26,9 @@ claude                 # then /status, then /exit
 
 On your own laptop, a normal Claude Code login works too; you don't need `pin-sonnet`.
 
+In the browser lab, Claude Code is already connected; `npm run pin-sonnet` and `npm run doctor` still work. There,
+`doctor` shows `Environment: browser lab (gateway)` and also checks that Claude answers.
+
 ## If something is missing
 
 | You see | Do this |
