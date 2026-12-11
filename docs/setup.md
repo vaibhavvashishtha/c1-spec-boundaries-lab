@@ -25,6 +25,7 @@ claude                 # then /status, then /exit
 - In `claude`, `/status` shows the model and connection. `/exit` quits.
 
 On your own laptop, a normal Claude Code login works too; you don't need `pin-sonnet`.
+Setting up on your own computer instead (Windows, Ubuntu, or in the browser with GitHub Codespaces; Claude Code or the free GitHub Copilot): see [ainative-setup](https://github.com/vaibhavvashishtha/ainative-setup).
 
 In the browser lab, Claude Code is already connected; `npm run pin-sonnet` and `npm run doctor` still work. There,
 `doctor` shows `Environment: browser lab (gateway)` and also checks that Claude answers.
